@@ -1,4 +1,4 @@
-import { isTranslatable, registerRule, LANG_NAMES } from './style.js';
+import { isTranslatable, registerRules, LANG_NAMES } from './style.js';
 import { t } from '../i18n.js';
 
 const SCHEMA = {
@@ -23,7 +23,7 @@ function systemPrompt(targetLang, register) {
   return [
     `You translate song lyrics into ${lang} for a listener who reads the translation while the song plays.`,
     'Read the whole song first, then translate it as one work: keep the same speaker, addressee, imagery and tone from start to finish.',
-    registerRule(targetLang, register),
+    ...registerRules(targetLang, register),
     'Lines are numbered. Return exactly one translation for every number you receive, using the same number. Lines marked "-" instead of a number are already in the target language: read them as context, never return them. A sentence may span several lines: translate it so each line still carries its own part in natural word order, and never merge or drop lines.',
     'Translate a repeated line the same way each time unless the context changes its meaning.',
     'Keep vocables and ad-libs (oh, yeah, la la) natural; keep proper nouns. If a line is already in the target language, return it unchanged.',

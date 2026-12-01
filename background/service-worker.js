@@ -5,7 +5,7 @@ import { isTranslatable, hasScriptCheck } from '../translate/style.js';
 import { t } from '../i18n.js';
 
 // Per-engine translation scheme version. Bumping an engine retranslates only that engine's cache.
-const CACHE_VERSION = { deepl: 'v3', claude: 'v2' };
+const CACHE_VERSION = { deepl: 'v4', claude: 'v3' };
 const DEFAULTS = {
   engine: 'deepl',
   claudeModel: 'claude-opus-5-5',

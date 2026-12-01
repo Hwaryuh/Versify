@@ -28,21 +28,24 @@ function isTranslatable(text, targetLang) {
 
 const LANG_NAMES = { KO: 'Korean', JA: 'Japanese', ZH: 'Chinese (Simplified)', 'EN-US': 'English' };
 
-function registerRule(targetLang, register) {
+function registerRules(targetLang, register) {
   const lang = targetLang.split('-')[0];
   if (lang === 'KO') {
     return register === 'polite'
-      ? 'Use 해요체 (polite -요 endings) in every line of the song. Never switch to 반말 or 합쇼체 (-습니다).'
-      : 'Use 반말 (해체/해라체: -아, -어, -지, -야, -다 endings) in every line of the song. Never use -요, -습니다, -세요.';
+      ? ['Use 해요체 (polite -요 endings) in every line of the song, questions included (-나요?, -어요?). Never switch to 반말 (-니?, -어, -다) or 합쇼체 (-습니다).']
+      : [
+        'Write the lyrics as if the singer is talking to a close friend: spoken 반말 (해체) in every line, ending in -아, -어, -야 or -네 (questions -아?, -어?), even when the source is in plain or dictionary form.',
+        'Never end a line with written 해라체 (-ㄴ다, -는다, -다, -니?). Never use -요, -습니다, -세요.'
+      ];
   }
   if (lang === 'JA') {
     return register === 'polite'
-      ? 'Use です/ます polite style in every line of the song. Never mix in plain form.'
-      : 'Use plain form (常体, だ/る endings) in every line of the song. Never mix in です/ます.';
+      ? ['Use です/ます polite style in every line of the song. Never mix in plain form.']
+      : ['Use plain form (常体, だ/る endings) in every line of the song. Never mix in です/ます.'];
   }
   return register === 'polite'
-    ? 'Use a consistently polite, formal tone across the whole song.'
-    : 'Use a consistently casual, natural tone across the whole song.';
+    ? ['Use a consistently polite, formal tone across the whole song.']
+    : ['Use a consistently casual, natural tone across the whole song.'];
 }
 
-export { isTranslatable, isInTargetLang, hasScriptCheck, registerRule, LANG_NAMES };
+export { isTranslatable, isInTargetLang, hasScriptCheck, registerRules, LANG_NAMES };

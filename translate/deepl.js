@@ -1,4 +1,4 @@
-import { isTranslatable, registerRule } from './style.js';
+import { isTranslatable, registerRules } from './style.js';
 import { t } from '../i18n.js';
 
 const MAX_TEXTS_PER_REQUEST = 50;
@@ -109,7 +109,7 @@ async function translateLines(lines, { targetLang = 'KO', register = 'casual', a
     split_sentences: '0',
     preserve_formatting: true,
     custom_instructions: [
-      registerRule(targetLang, register),
+      ...registerRules(targetLang, register),
       'Each text is one or more consecutive lines of the same song, separated by " | ". Keep every " | " separator and put exactly one translated line between separators, in the same order.'
     ]
   };
