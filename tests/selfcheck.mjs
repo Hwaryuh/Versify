@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseLrc } from '../lyrics/lrclib.js';
 import { fetchLyrics } from '../lyrics/index.js';
 import { ARTIST_EXACT, ARTIST_SOUNDS_LIKE, artistMatch, sameArtist } from '../lyrics/text.js';
+import { guessHangul } from '../lyrics/hangulGuess.js';
 import { parseSearch, parseSynced, parseDuration } from '../lyrics/bugs.js';
 import { translateLines as deepl } from '../translate/deepl.js';
 import { translateLines as claude } from '../translate/claude.js';
@@ -122,7 +123,7 @@ assert.deepEqual(r.translations, ['', '사랑해', '', ''], '문맥 줄 번호�
 assert.equal(r.complete, true);
 
 const messages = JSON.parse(readFileSync(new URL('../_locales/ko/messages.json', import.meta.url), 'utf8'));
-for (const file of ['background/service-worker.js', 'lyrics/index.js', 'lyrics/bugs.js', 'translate/deepl.js', 'translate/claude.js', 'ui/panel.js', 'ui/popup.js', 'ui/popup.html', 'ui/options.js', 'ui/options.html', 'manifest.json']) {
+for (const file of ['background/service-worker.js', 'lyrics/index.js', 'lyrics/bugs.js', 'lyrics/hangulGuess.js', 'translate/deepl.js', 'translate/claude.js', 'ui/panel.js', 'ui/popup.js', 'ui/popup.html', 'ui/options.js', 'ui/options.html', 'manifest.json']) {
   const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   for (const m of src.matchAll(/'(\w+)'|data-i18n(?:-label)?="(\w+)"|__MSG_(\w+)__/g)) {
     const key = m[1] || m[2] || m[3];
@@ -356,6 +357,36 @@ for (const file of ['background/service-worker.js', 'lyrics/index.js', 'lyrics/b
   lengths[34029104] = 'PT1M57S';
   r = await fetchLyrics({ title: '하얀 섬', artist: 'LEEHEESANG', album: 'WHOEVER', durationMs: 116000 });
   assert.equal(r?.lines[0].text, '하얀 섬', '앨범이 맞으면 길이 같은 다른 곡이 있어도 고른다');
+}
+
+{
+  const row = (id, title, artist) => `<tr trackId="${id}" rowType="track"><p class="title"><a title="${title}">${title}</a></p>
+    <p class="artist"><a title="${artist}">${artist}</a></p><a class="album" title="x">x</a></tr>`;
+  const text = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => '0.01' }, text: async () => body, json: async () => JSON.parse(body) });
+  const lengths = { 1: 'PT3M10S', 2: 'PT2M50S' };
+  const searches = [];
+  globalThis.fetch = async url => {
+    const u = new URL(String(url));
+    if (u.host === 'musicbrainz.org') return text('{"artists":[]}');
+    if (u.host === 'lrclib.net') return u.pathname === '/api/search' ? text('[]') : text('null', 404);
+    if (u.pathname === '/search/track') {
+      const q = u.searchParams.get('q');
+      searches.push(q);
+      return text(q === '안유랑' ? row(1, 'Deeper', '안유랑') + row(2, '허물', '안유랑') + row(3, '허물', '다른사람') : '');
+    }
+    const track = /^\/track\/(\d+)$/.exec(u.pathname);
+    if (track) return text(`{"duration": "${lengths[track[1]]}"}`);
+    const lyr = /^\/player\/lyrics\/([TN])\/(\d+)$/.exec(u.pathname);
+    return text(JSON.stringify({ lyrics: lyr[2] === '2' ? '다 허무해 네 앞에선' : 'wrong' }));
+  };
+  assert.deepEqual(guessHangul('Ahn you rang'), ['안유랑']);
+  assert.equal(guessHangul('Kim Min Jun')[0], '김민준');
+  assert.deepEqual(guessHangul('Halsey'), []);
+  r = await fetchLyrics({ title: 'Fault', artist: 'Ahn you rang', album: 'Fault', durationMs: 170000 });
+  assert.equal(r?.lines[0].text, '다 허무해 네 앞에선', '번역된 제목은 한글 이름 추측과 길이가 맞으면 같은 곡으로 본다');
+  assert.ok(searches.includes('안유랑'));
+  assert.equal(await fetchLyrics({ title: 'Fault', artist: 'Ahn you rang', album: '', durationMs: 120000 }), null, '길이가 안 맞으면 쓰지 않는다');
+  assert.equal(await fetchLyrics({ title: 'Fault', artist: 'Ahn you rang', album: '', durationMs: 0 }), null, '길이를 모르면 번역된 제목은 쓰지 않는다');
 }
 
 {

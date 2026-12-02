@@ -1,3 +1,4 @@
+import { guessHangul } from './hangulGuess.js';
 import { fetchJson } from './http.js';
 import { ARTIST_EXACT, NON_LATIN, artistKey, artistMatch, creditNames, splitArtists } from './text.js';
 
@@ -6,6 +7,7 @@ const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_LOOKED_UP_ARTISTS = 3;
 const MAX_CREDIT_LOOKUPS = 3;
 const MAX_SEARCH_NAMES = 2;
+const MAX_GUESSED_NAMES = 2;
 
 const memory = new Map();
 const storage = () => globalThis.chrome?.storage?.local;
@@ -61,12 +63,14 @@ async function knownArtists(artist) {
   const spotify = splitArtists(artist);
   const names = [...spotify];
   let searchNames = [];
+  let guessedNames = [];
   for (const [i, name] of spotify.slice(0, MAX_LOOKED_UP_ARTISTS).entries()) {
     const aliases = await aliasesOf(name);
     for (const a of aliases) if (!names.includes(a)) names.push(a);
     if (i === 0) searchNames = aliases.filter(a => !sameScript(a, name) && !spotify.includes(a)).slice(0, MAX_SEARCH_NAMES);
   }
-  return { names, searchNames, creditLookups: 0 };
+  if (spotify[0] && !NON_LATIN.test(spotify[0]) && !searchNames.length) guessedNames = guessHangul(spotify[0]).slice(0, MAX_GUESSED_NAMES);
+  return { names, searchNames, guessedNames, creditLookups: 0 };
 }
 
 async function learnFromCredits(credits, known) {

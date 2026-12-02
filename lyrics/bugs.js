@@ -2,10 +2,11 @@
 
 import { fetchWithTimeout, waitRetryAfter } from './http.js';
 import { learnFromCredits } from './artists.js';
-import { ARTIST_EXACT, artistMatch, cleanTitle, norm, plainLines, sameTitle } from './text.js';
+import { ARTIST_EXACT, NON_LATIN, artistMatch, cleanTitle, norm, plainLines, sameTitle } from './text.js';
 
 const BASE = 'https://music.bugs.co.kr';
 const MAX_CANDIDATES = 3;
+const MAX_TRANSLATED_CANDIDATES = 8;
 
 // The first request without a cookie gets 429 + Set-Cookie. Retry once with the cookie.
 async function fetchText(url, headers = {}, retry = true) {
@@ -85,13 +86,16 @@ async function fetchBugs({ title, album, durationMs }, known) {
   // A common title searched alone may not list the song in the top 50: search title + artist first, then title only.
   const findCandidates = async q => {
     const html = await fetchText(`${BASE}/search/track?q=${encodeURIComponent(q)}`);
-    const rows = (html ? parseSearch(html) : []).filter(r => sameTitle(r.title, title));
-    await learnFromCredits(rows.flatMap(r => r.artists), known);
-    return rows
+    const rows = (html ? parseSearch(html) : []).map(r => ({ ...r, translated: !sameTitle(r.title, title) && NON_LATIN.test(r.title) !== NON_LATIN.test(title) }));
+    const usable = rows.filter(r => r.translated || sameTitle(r.title, title));
+    await learnFromCredits(usable.flatMap(r => r.artists), known);
+    const scored = usable
       .map(r => ({ ...r, artistLevel: Math.max(0, ...r.artists.map(a => artistMatch(a, known.names))), albumMatch: !!ourAlbum && norm(r.album) === ourAlbum }))
-      .filter(c => c.artistLevel || c.albumMatch)
-      .sort((a, b) => (b.artistLevel + b.albumMatch) - (a.artistLevel + a.albumMatch))
-      .slice(0, MAX_CANDIDATES);
+      .sort((a, b) => (b.artistLevel + b.albumMatch) - (a.artistLevel + a.albumMatch));
+    return [
+      ...scored.filter(c => !c.translated && (c.artistLevel || c.albumMatch)).slice(0, MAX_CANDIDATES),
+      ...scored.filter(c => c.translated && c.artistLevel).slice(0, MAX_TRANSLATED_CANDIDATES),
+    ];
   };
   let candidates = [];
   for (const name of [known.names[0], ...known.searchNames].filter(Boolean)) {
@@ -99,6 +103,10 @@ async function fetchBugs({ title, album, durationMs }, known) {
     if (candidates.length) break;
   }
   if (!candidates.length) candidates = await findCandidates(query);
+  for (const name of candidates.length ? [] : known.guessedNames || []) {
+    candidates = await findCandidates(name);
+    if (candidates.length) break;
+  }
 
   // Songs sharing a title are common. Consider only candidates whose artist or album matches;
   // with a known duration it must match within 3s; without one, only an exactly equal artist name is accepted (album alone is not enough evidence).
@@ -106,7 +114,7 @@ async function fetchBugs({ title, album, durationMs }, known) {
   let match = null;
   for (const c of candidates) {
     if (!durationSec) {
-      if (c.artistLevel === ARTIST_EXACT) { match = c; break; }
+      if (!c.translated && c.artistLevel === ARTIST_EXACT) { match = c; break; }
       continue;
     }
     const page = await fetchText(`${BASE}/track/${c.id}`);
